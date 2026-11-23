@@ -25,8 +25,26 @@ object Febmod : ModInitializer {
 
     override fun onInitialize() {
         logger.info("Initializing FebMod")
-        logger.info("Thank you for using FebMod")
-        logger.info("You are goated")
+        logger.info("");
+        logger.info("FebFebFebFebFeb  FebFebFebFebFeb  FebFebFebFeb");
+        logger.info("Feb              Feb         Feb  Feb        Feb");
+        logger.info("Feb              Feb         Feb  Feb        Feb");
+        logger.info("FebFebFebFeb     FebFebFebFebFeb  FebFebFebFebFeb");
+        logger.info("Feb              Feb              Feb        Feb");
+        logger.info("Feb              Feb              Feb        Feb");
+        logger.info("Feb              FebFebFebFebFeb  FebFebFebFeb");
+        logger.info("");
+        logger.info("Mod         Mod  ModModModModMod  ModModModMod");
+        logger.info("ModMod   ModMod  Mod         Mod  Mod        Mod");
+        logger.info("Mod Mod Mod Mod  Mod         Mod  Mod        Mod");
+        logger.info("Mod  Mod  Mod    Mod         Mod  Mod        Mod");
+        logger.info("Mod         Mod  Mod         Mod  Mod        Mod");
+        logger.info("Mod         Mod  Mod         Mod  Mod        Mod");
+        logger.info("Mod         Mod  ModModModModMod  ModModModMod");
+        logger.info("");
+        logger.info("              Thank you for using FebMod!");
+        logger.info("                    You are goated.");
+        logger.info("");
 
         DiscordRPC.onInitialize()
         FebModManager.init()
