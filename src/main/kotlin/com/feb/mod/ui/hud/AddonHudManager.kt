@@ -1,5 +1,6 @@
 package com.feb.mod.ui.hud
 
+import com.feb.mod.addon.AddonResourceGate
 import com.feb.mod.manager.ConfigManager
 
 data class AddonHud(
@@ -25,6 +26,7 @@ object AddonHudManager {
         displayName: String,
         lines: List<() -> String>
     ) {
+        AddonResourceGate.requireActive(ownerId)
         val hud = AddonHud(ownerId, id, displayName, lines)
         huds[hud.fullId] = hud
 

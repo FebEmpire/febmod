@@ -1,5 +1,6 @@
 package com.feb.mod.api.ui
 
+import com.feb.mod.addon.AddonResourceGate
 import com.feb.mod.ui.hud.HudEditorScreen
 import com.feb.mod.ui.hud.AddonHudManager
 import com.feb.mod.ui.hud.HudBuilder
@@ -12,6 +13,7 @@ class HudAPI(private val ownerId: String) {
         displayName: String = id,
         builder: HudBuilder.() -> Unit
     ) {
+        AddonResourceGate.requireActive(ownerId)
         require(id.isNotBlank()) { "HUD ID cannot be blank" }
 
         val hudBuilder = HudBuilder()

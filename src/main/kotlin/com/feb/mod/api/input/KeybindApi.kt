@@ -1,5 +1,6 @@
 package com.feb.mod.api.input
 
+import com.feb.mod.addon.AddonResourceGate
 import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.minecraft.client.KeyMapping
@@ -21,6 +22,7 @@ object KeybindApi {
     ): KeyMapping {
         require(owner.isNotBlank())
         require(id.isNotBlank())
+        AddonResourceGate.requireActive(owner)
 
         val fullId = "$owner.$id"
 
