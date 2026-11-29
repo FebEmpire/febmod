@@ -1,5 +1,7 @@
 package com.feb.mod.manager
 
+import com.feb.mod.feature.HypixelRank
+import com.feb.mod.feature.NameChanger
 import com.google.gson.GsonBuilder
 import net.minecraft.client.Minecraft
 import java.io.File
@@ -29,12 +31,19 @@ object ConfigManager {
         var scale: Float = 1.0f
     )
 
+    data class NameChangerConfig(
+        var enabled: Boolean = true,
+        var replacementName: String = "FebMod",
+        var rank: String = "NON"
+    )
+
     data class Config(
         var discordRpc: Boolean = true,
         var theme: String = "WINTER",
         var hud: HudConfig = HudConfig(),
         var customTitleScreen: Boolean = false,
-        var addonHuds: MutableMap<String, AddonHudConfig> = mutableMapOf()
+        var addonHuds: MutableMap<String, AddonHudConfig> = mutableMapOf(),
+        var nameChanger: NameChangerConfig = NameChangerConfig()
     )
 
     var current = Config()
@@ -46,6 +55,7 @@ object ConfigManager {
     fun load() {
         if (!configFile.exists()) {
             save()
+            applyNameChangerConfig()
             return
         }
 
@@ -66,6 +76,35 @@ object ConfigManager {
                     ?.coerceIn(0.5f, 2.0f)
                     ?: 1.0f
             }
+
+            if (current.nameChanger.replacementName.isBlank()) {
+                current.nameChanger.replacementName = "FebMod"
+            }
+
+            if (current.nameChanger.rank !in HypixelRank.entries.map { it.name }) {
+                current.nameChanger.rank = HypixelRank.NON.name
+            }
+
+            applyNameChangerConfig()
+            save()
+        }.onFailure {
+            current = Config()
+            applyNameChangerConfig()
         }
+    }
+
+    fun saveNameChanger() {
+        current.nameChanger.enabled = NameChanger.enabled
+        current.nameChanger.replacementName = NameChanger.replacementName
+        current.nameChanger.rank = NameChanger.rank.name
+        save()
+    }
+
+    private fun applyNameChangerConfig() {
+        NameChanger.enabled = current.nameChanger.enabled
+        NameChanger.replacementName = current.nameChanger.replacementName
+        NameChanger.rank = runCatching {
+            HypixelRank.valueOf(current.nameChanger.rank)
+        }.getOrDefault(HypixelRank.NON)
     }
 }

@@ -4,7 +4,7 @@ import com.feb.mod.discord.DiscordRPC
 import com.feb.mod.ui.gui.FebModGui
 import com.feb.mod.ui.gui.components.FebButton
 import com.feb.mod.ui.gui.particles.ParticleManager
-import com.feb.mod.ui.gui.subscreens.SettingsScreen
+import com.feb.mod.ui.gui.subscreens.*
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 
@@ -142,16 +142,28 @@ class FebModTab(
                     startY,
                     160,
                     20,
-                    Component.literal("Open Settings"),
+                    Component.literal("General Settings"),
                     parent.font
                 ) {
-                    parent.openSubScreen(
-                        SettingsScreen(parent)
-                    )
+                    parent.openSubScreen(SettingsScreen(parent))
+                }
+
+                val nameChangerButton = FebButton(
+                    contentX,
+                    startY + 26,
+                    160,
+                    20,
+                    Component.literal("Name Changer"),
+                    parent.font
+                ) {
+                    parent.openSubScreen(NameChangerSettingsSubScreen(parent))
                 }
 
                 contentButtons.add(settingsButton)
+                contentButtons.add(nameChangerButton)
+
                 addWidget(settingsButton)
+                addWidget(nameChangerButton)
             }
 
             "Themes" -> {

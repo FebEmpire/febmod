@@ -17,6 +17,7 @@ object FebModManager {
         PingCommand.register(commands)
         DiceCommand.register(commands)
 
+        FebModKeybindManager.register()
         AddonManager.loadAddons()
     }
 

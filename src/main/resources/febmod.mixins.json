@@ -8,7 +8,8 @@
     "TitleScreenMixin",
     "CommandSuggestionsMixin",
     "client.CameraMixin",
-    "WindowIconMixin"
+    "WindowIconMixin",
+    "client.NameChangerFontMixin"
   ],
   "injectors": {
     "defaultRequire": 1
