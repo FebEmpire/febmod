@@ -1,5 +1,6 @@
 package com.feb.mod.api.command
 
+import com.feb.mod.addon.AddonResourceGate
 import com.feb.mod.api.chat.ModMessage
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents
 import org.slf4j.LoggerFactory
@@ -87,6 +88,7 @@ class CommandApi(
         vararg names: String,
         handler: (CommandContext) -> Unit
     ): Command {
+        AddonResourceGate.requireActive(owner)
         require(names.isNotEmpty())
 
         val normalized = names

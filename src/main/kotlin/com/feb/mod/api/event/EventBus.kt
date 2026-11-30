@@ -1,9 +1,11 @@
 package com.feb.mod.api.event
 
+import com.feb.mod.addon.AddonResourceGate
 import java.lang.invoke.MethodHandles
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
 import org.slf4j.LoggerFactory
 
 object EventBus {
@@ -12,6 +14,8 @@ object EventBus {
     private val cache = ConcurrentHashMap<Class<*>, Array<Listener>>()
     private val idCounter = AtomicLong(0)
     private val failureCounts = ConcurrentHashMap<String, Int>()
+    private val shuttingDown = AtomicBoolean(false)
+    private val lifecycleLock = Any()
     private const val MAX_FAILURES_BEFORE_DISABLE = 10
 
     class Subscription internal constructor(
@@ -39,6 +43,8 @@ object EventBus {
     )
 
     fun register(owner: String, target: Any): List<Subscription> {
+        check(!shuttingDown.get()) { "FebMod event bus is shutting down" }
+        AddonResourceGate.requireActive(owner)
         val toAdd = target.javaClass.declaredMethods.mapNotNull { method ->
             val annotation = method.getAnnotation(SubscribeEvent::class.java)
                 ?: return@mapNotNull null
@@ -82,8 +88,11 @@ object EventBus {
 
         if (toAdd.isEmpty()) return emptyList()
 
-        listeners.addAll(toAdd)
-        cache.clear()
+        synchronized(lifecycleLock) {
+            check(!shuttingDown.get()) { "FebMod event bus is shutting down" }
+            listeners.addAll(toAdd)
+            cache.clear()
+        }
 
         return toAdd.map { Subscription(it.id, it.owner) }
     }
@@ -112,6 +121,8 @@ object EventBus {
         once: Boolean,
         handler: (T) -> Unit
     ): Subscription {
+        check(!shuttingDown.get()) { "FebMod event bus is shutting down" }
+        AddonResourceGate.requireActive(owner)
         val id = idCounter.incrementAndGet()
 
         @Suppress("UNCHECKED_CAST")
@@ -126,8 +137,11 @@ object EventBus {
             invoke = handler as (Event) -> Unit
         )
 
-        listeners.add(listener)
-        cache.clear()
+        synchronized(lifecycleLock) {
+            check(!shuttingDown.get()) { "FebMod event bus is shutting down" }
+            listeners.add(listener)
+            cache.clear()
+        }
 
         return Subscription(id, owner)
     }
@@ -140,20 +154,36 @@ object EventBus {
         failureCounts.remove(owner)
     }
 
+    fun shutdown() {
+        synchronized(lifecycleLock) {
+            if (!shuttingDown.compareAndSet(false, true)) return
+            listeners.clear()
+            cache.clear()
+            failureCounts.clear()
+        }
+    }
+
     fun isOwnerRegistered(owner: String): Boolean =
         listeners.any { it.owner == owner }
 
     fun <T : Event> post(event: T): T {
+        if (shuttingDown.get()) return event
+
         val matched = cache.computeIfAbsent(event.javaClass) { cls ->
             listeners
                 .filter { it.eventType.isAssignableFrom(cls) }
                 .sortedBy { it.priority.ordinal }
                 .toTypedArray()
         }
+        if (shuttingDown.get()) {
+            cache.clear()
+            return event
+        }
 
         val toRemove = mutableListOf<Listener>()
 
         for (listener in matched) {
+            if (shuttingDown.get()) break
             if (failureCounts.getOrDefault(listener.owner, 0) >= MAX_FAILURES_BEFORE_DISABLE) {
                 continue
             }

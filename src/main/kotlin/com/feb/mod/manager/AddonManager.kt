@@ -2,20 +2,29 @@ package com.feb.mod.manager
 
 import com.feb.mod.addon.AddonContext
 import com.feb.mod.addon.AddonMetadata
+import com.feb.mod.addon.AddonResourceGate
 import com.feb.mod.addon.FebAddon
 import com.google.gson.Gson
 import net.fabricmc.loader.api.FabricLoader
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.net.URLClassLoader
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 object AddonManager {
     private val logger = LoggerFactory.getLogger("febmod/addons")
     private val gson = Gson()
     private val loadedAddons = mutableListOf<LoadedAddon>()
     private val usedIds = mutableSetOf<String>()
+    private val stateLock = Any()
+    private val loadStarted = AtomicBoolean(false)
+    private val shutdownStarted = AtomicBoolean(false)
 
     fun loadAddons() {
+        if (shutdownStarted.get() || !loadStarted.compareAndSet(false, true)) return
+
         val addonsDir = FabricLoader.getInstance()
             .gameDir
             .resolve("febmod/addons")
@@ -34,58 +43,70 @@ object AddonManager {
     }
 
     fun unloadAddon(id: String): Boolean {
-        val addon = loadedAddons.firstOrNull { it.metadata.id == id } ?: return false
+        val addon = synchronized(stateLock) {
+            loadedAddons.firstOrNull { it.metadata.id == id }?.also {
+                loadedAddons.remove(it)
+                usedIds.remove(id)
+            }
+        } ?: return false
 
-        runCatching {
-            addon.instance.unload()
-        }.onFailure {
-            logger.error("Failed to unload addon: $id", it)
-        }
+        addon.context.stopAcceptingResources()
+        cleanupAddonWithBudget(addon, System.nanoTime() + TimeUnit.SECONDS.toNanos(2))
 
-        runCatching {
-            addon.context.cleanup()
-        }.onFailure {
-            logger.error("Failed to clean up addon: $id", it)
-        }
-
-        loadedAddons.remove(addon)
-        usedIds.remove(id)
-
-        runCatching {
-            addon.classLoader.close()
-        }.onFailure {
-            logger.error("Failed to close classloader for addon: $id", it)
-        }
-
-        logger.info("Unloaded addon: $id")
+        logger.info("Addon unload initiated: $id")
 
         return true
     }
 
     fun unloadAll() {
-        loadedAddons
-            .map { it.metadata.id }
-            .toList()
-            .forEach(::unloadAddon)
+        val addons = synchronized(stateLock) {
+            loadedAddons.asReversed().toList().also { loaded ->
+                loadedAddons.clear()
+                loaded.forEach { usedIds.remove(it.metadata.id) }
+            }
+        }
+        addons.forEach { it.context.stopAcceptingResources() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        addons.forEach { cleanupAddonWithBudget(it, deadline) }
+    }
+
+    fun shutdown() {
+        if (!shutdownStarted.compareAndSet(false, true)) return
+
+        AddonResourceGate.beginShutdown()
+
+        val addons = synchronized(stateLock) {
+            loadedAddons.asReversed().toList().also {
+                loadedAddons.clear()
+                usedIds.clear()
+            }
+        }
+        addons.forEach { it.context.stopAcceptingResources() }
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        addons.forEach { cleanupAddonWithBudget(it, deadline) }
     }
 
     fun getAddons(): List<FebAddon> =
-        loadedAddons.map { it.instance }
+        snapshotAddons().map { it.instance }
 
     fun getAddonEntries(): List<Pair<AddonMetadata, FebAddon>> =
-        loadedAddons.map { it.metadata to it.instance }
+        snapshotAddons().map { it.metadata to it.instance }
 
     fun getMetadata(id: String): AddonMetadata? =
-        loadedAddons
+        snapshotAddons()
             .firstOrNull { it.metadata.id == id }
             ?.metadata
 
     fun getAddon(id: String): FebAddon? =
-        loadedAddons
+        snapshotAddons()
             .firstOrNull { it.metadata.id == id }
             ?.instance
 
     private fun loadAddon(jar: File) {
+        if (shutdownStarted.get()) return
+
+        var reservedId: String? = null
         val classLoader = URLClassLoader(
             arrayOf(jar.toURI().toURL()),
             Thread.currentThread().contextClassLoader
@@ -114,6 +135,7 @@ object AddonManager {
                 classLoader.close()
                 return
             }
+            reservedId = metadata.id
 
             val clazz = classLoader.loadClass(metadata.entrypoint)
             val instance = clazz.getDeclaredConstructor().newInstance()
@@ -142,22 +164,40 @@ object AddonManager {
                 throw it
             }
 
-            loadedAddons.add(
-                LoadedAddon(
-                    metadata = metadata,
-                    instance = instance,
-                    context = context,
-                    classLoader = classLoader
-                )
+            val addon = LoadedAddon(
+                metadata = metadata,
+                instance = instance,
+                context = context,
+                classLoader = classLoader
             )
+            val accepted = synchronized(stateLock) {
+                if (shutdownStarted.get()) {
+                    false
+                } else {
+                    loadedAddons.add(addon)
+                    true
+                }
+            }
+
+            if (!accepted) {
+                reservedId = null
+                context.stopAcceptingResources()
+                context.cleanup()
+                classLoader.close()
+                return
+            }
 
             logger.info(
                 "Loaded addon: ${metadata.name} v${metadata.version} (id=${metadata.id})"
             )
+            reservedId = null
         } catch (e: Exception) {
             logger.error("Failed to load addon from ${jar.name}", e)
 
-            if (loadedAddons.none { it.classLoader == classLoader }) {
+            if (synchronized(stateLock) { loadedAddons.none { it.classLoader == classLoader } }) {
+                reservedId?.let { id ->
+                    synchronized(stateLock) { usedIds.remove(id) }
+                }
                 runCatching {
                     classLoader.close()
                 }
@@ -171,4 +211,67 @@ object AddonManager {
         val context: AddonContext,
         val classLoader: URLClassLoader
     )
+
+    private fun snapshotAddons(): List<LoadedAddon> =
+        synchronized(stateLock) { loadedAddons.toList() }
+
+    private fun cleanupAddon(addon: LoadedAddon) {
+        try {
+            addon.context.cleanup()
+        } catch (t: Throwable) {
+            logger.error("Failed to clean up addon: ${addon.metadata.id}", t)
+        }
+
+        try {
+            addon.classLoader.close()
+        } catch (t: Throwable) {
+            logger.error("Failed to close classloader for addon: ${addon.metadata.id}", t)
+        }
+    }
+
+    private fun cleanupAddonWithBudget(addon: LoadedAddon, deadline: Long) {
+        val finished = CountDownLatch(1)
+        val thread = Thread({
+            try {
+                addon.instance.unload()
+            } catch (t: Throwable) {
+                logger.error("Failed to unload addon: ${addon.metadata.id}", t)
+            } finally {
+                cleanupAddon(addon)
+                finished.countDown()
+            }
+        }, "FebMod-Addon-Unload-${addon.metadata.id}").apply {
+            isDaemon = true
+        }
+
+        try {
+            thread.start()
+        } catch (t: Throwable) {
+            logger.error("Could not start cleanup thread for addon: ${addon.metadata.id}", t)
+            cleanupAddon(addon)
+            return
+        }
+
+        val remaining = deadline - System.nanoTime()
+        if (remaining > 0) {
+            try {
+                if (!finished.await(remaining, TimeUnit.NANOSECONDS)) {
+                    logger.warn(
+                        "Addon '${addon.metadata.id}' is still cleaning up after the shutdown budget; " +
+                            "its daemon cleanup thread will continue without blocking Minecraft"
+                    )
+                    thread.interrupt()
+                }
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                logger.warn("Interrupted while waiting for addon '${addon.metadata.id}' cleanup", e)
+                thread.interrupt()
+            }
+        } else {
+            logger.warn(
+                "Addon '${addon.metadata.id}' cleanup started after the shutdown budget; " +
+                    "its daemon cleanup thread will continue without blocking Minecraft"
+            )
+        }
+    }
 }

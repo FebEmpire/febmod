@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.publish.tasks.GenerateModuleMetadata
 
 plugins {
 	id("net.fabricmc.fabric-loom")
@@ -13,8 +14,13 @@ val loader_version: String by project
 val fabric_api_version: String by project
 val fabric_kotlin_version: String by project
 
-version = mod_version
-group = maven_group
+version = providers.gradleProperty("version").orElse(mod_version).get()
+
+group = if (System.getenv("JITPACK") == "true") {
+	"com.github.FebEmpire"
+} else {
+	maven_group
+}
 
 repositories {
 	mavenCentral()
@@ -31,6 +37,8 @@ dependencies {
 	implementation("net.fabricmc:fabric-loader:$loader_version")
 	implementation("net.fabricmc.fabric-api:fabric-api:$fabric_api_version")
 	implementation("net.fabricmc:fabric-language-kotlin:$fabric_kotlin_version")
+
+	implementation("com.github.oshi:oshi-core:6.9.0")
 
 	implementation("meteordevelopment:discord-ipc:1.1")
 	include("meteordevelopment:discord-ipc:1.1")
@@ -89,4 +97,8 @@ publishing {
 		// The repositories here will be used for publishing your artifact, not for
 		// retrieving dependencies.
 	}
+}
+
+tasks.withType<GenerateModuleMetadata>().configureEach {
+	enabled = false
 }
