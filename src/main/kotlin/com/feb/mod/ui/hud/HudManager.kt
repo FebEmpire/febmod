@@ -6,6 +6,7 @@ import com.feb.mod.ui.hud.entries.EthEntry
 import com.feb.mod.ui.hud.entries.FpsEntry
 import com.feb.mod.ui.hud.entries.LtcEntry
 import com.feb.mod.ui.hud.entries.SolEntry
+import com.feb.mod.ui.hud.entries.XnoEntry
 
 object HudManager {
     private val entries = mutableListOf<HudEntry>()
@@ -19,6 +20,7 @@ object HudManager {
         register(FpsEntry)
         register(LtcEntry)
         register(SolEntry)
+        register(XnoEntry)
         register(EthEntry)
         register(BtcEntry)
         register(CpuEntry)

@@ -23,7 +23,7 @@ object CryptoPrices : StoppableProvider {
 
     private val logger = LoggerFactory.getLogger("febmod/providers/crypto")
 
-    private val coinIds = listOf("bitcoin", "ethereum", "litecoin", "solana")
+    private val coinIds = listOf("bitcoin", "ethereum", "litecoin", "solana", "nano")
 
     private val request: HttpRequest = HttpRequest.newBuilder()
         .uri(

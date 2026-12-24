@@ -12,6 +12,7 @@ object ProviderRegister {
         ProviderManager.register(BTCProvider)
         ProviderManager.register(ETHProvider)
         ProviderManager.register(SOLProvider)
+        ProviderManager.register(XNOProvider)
         ProviderManager.register(CpuTemperatureProvider)
     }
 }
