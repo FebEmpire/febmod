@@ -1,4 +1,3 @@
-
 package com.feb.mod.feature
 
 import net.minecraft.client.Minecraft
@@ -18,6 +17,16 @@ object NameChanger {
         val style: Style
     )
 
+    private const val CODES = "(?:§[0-9A-FK-ORa-fk-or])*"
+
+    private val rankPattern: String = listOf(
+        "VIP", "VIP+", "MVP", "MVP+", "MVP++",
+        "YOUTUBE", "MOJANG", "EVENTS", "MCP", "PIG+++",
+        "INNIT", "GM", "ADMIN", "OWNER"
+    ).joinToString("|") { rankName ->
+        "[$rankName]".map { Pattern.quote(it.toString()) }.joinToString(CODES)
+    }
+
     var enabled = true
     var replacementName = "FebMod"
     var rank = HypixelRank.NON
@@ -31,9 +40,11 @@ object NameChanger {
     @JvmStatic
     fun modify(text: String): String {
         val pattern = activePattern() ?: return text
+        val prefix = rank.prefix
+        val fullName = if (prefix.isEmpty()) replacementName else "$prefix $replacementName"
 
         return pattern.matcher(text).replaceAll(
-            Matcher.quoteReplacement("${rank.prefix} $replacementName")
+            Matcher.quoteReplacement(fullName)
         )
     }
 
@@ -115,7 +126,10 @@ object NameChanger {
         if (cachedUsername != username) {
             cachedUsername = username
             cachedPattern = Pattern.compile(
-                "(?<![A-Za-z0-9_])${Pattern.quote(username)}(?![A-Za-z0-9_])",
+                "(?<!(?<!§)[A-Za-z0-9_])" +
+                        "(?:(?:$rankPattern)$CODES $CODES)?" +
+                        Pattern.quote(username) +
+                        "(?![A-Za-z0-9_])",
                 Pattern.CASE_INSENSITIVE
             )
         }
@@ -171,7 +185,9 @@ object NameChanger {
                 TextColor.fromRgb(selectedRank.color)
             )
 
-            output.add(StyledChar(' ', rankStyle))
+            if (selectedRank.prefix.isNotEmpty()) {
+                output.add(StyledChar(' ', rankStyle))
+            }
 
             replacementName.forEach { char ->
                 output.add(StyledChar(char, rankStyle))

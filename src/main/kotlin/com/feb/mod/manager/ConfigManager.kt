@@ -38,7 +38,7 @@ object ConfigManager {
     )
 
     data class Config(
-        var discordRpc: Boolean = true,
+        var discordRpc: Boolean = false,
         var theme: String = "WINTER",
         var hud: HudConfig = HudConfig(),
         var customTitleScreen: Boolean = false,

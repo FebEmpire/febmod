@@ -11,10 +11,10 @@ object CpuEntry : HudEntry {
     override fun getText(): String {
         val temperature = CpuTemperatureProvider.temperature
 
-        if (temperature <= 0.0) {
-            return "CPU: Loading"
+        if (temperature > 0.0) {
+            return String.format(Locale.US, "CPU: %.1f°C", temperature)
         }
 
-        return String.format(Locale.US, "CPU: %.1f°C", temperature)
+        return if (CpuTemperatureProvider.unsupported) "CPU: N/A" else "CPU: Loading"
     }
 }

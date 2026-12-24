@@ -1,12 +1,12 @@
 package com.feb.mod.api.provider.crypto
 
-import com.feb.mod.api.provider.StoppableProvider
+import com.feb.mod.api.provider.Provider
 
-private val solPoller = CryptoPricePoller(
-    "sol",
-    "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd"
-)
+object SOLProvider : Provider {
+    override val id = "sol"
 
-object SOLProvider : StoppableProvider by solPoller {
-    fun get(): Double = solPoller.get()
+    override fun initialize() {
+    }
+
+    fun get(): Double = CryptoPrices.get("solana")
 }

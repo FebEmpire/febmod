@@ -3,8 +3,10 @@ package com.feb.mod.ui.hud
 import com.feb.mod.manager.ConfigManager
 
 object HudSettings {
+    private val disabledByDefault = setOf("CPU")
+
     fun isEnabled(id: String): Boolean {
-        return ConfigManager.current.hud.entries[id] ?: true
+        return ConfigManager.current.hud.entries[id] ?: (id !in disabledByDefault)
     }
 
     fun setEnabled(id: String, enabled: Boolean) {

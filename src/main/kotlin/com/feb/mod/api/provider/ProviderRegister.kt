@@ -7,6 +7,7 @@ import com.feb.mod.api.provider.minecraft.*
 object ProviderRegister {
     fun registerAll() {
         ProviderManager.register(FPSProvider)
+        ProviderManager.register(CryptoPrices)
         ProviderManager.register(LTCProvider)
         ProviderManager.register(BTCProvider)
         ProviderManager.register(ETHProvider)

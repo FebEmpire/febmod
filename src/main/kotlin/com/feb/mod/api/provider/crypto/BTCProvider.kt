@@ -1,12 +1,12 @@
 package com.feb.mod.api.provider.crypto
 
-import com.feb.mod.api.provider.StoppableProvider
+import com.feb.mod.api.provider.Provider
 
-private val btcPoller = CryptoPricePoller(
-    "btc",
-    "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd"
-)
+object BTCProvider : Provider {
+    override val id = "btc"
 
-object BTCProvider : StoppableProvider by btcPoller {
-    fun get(): Double = btcPoller.get()
+    override fun initialize() {
+    }
+
+    fun get(): Double = CryptoPrices.get("bitcoin")
 }

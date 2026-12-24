@@ -1,12 +1,12 @@
 package com.feb.mod.api.provider.crypto
 
-import com.feb.mod.api.provider.StoppableProvider
+import com.feb.mod.api.provider.Provider
 
-private val ltcPoller = CryptoPricePoller(
-    "ltc",
-    "https://api.coingecko.com/api/v3/simple/price?ids=litecoin&vs_currencies=usd"
-)
+object LTCProvider : Provider {
+    override val id = "ltc"
 
-object LTCProvider : StoppableProvider by ltcPoller {
-    fun get(): Double = ltcPoller.get()
+    override fun initialize() {
+    }
+
+    fun get(): Double = CryptoPrices.get("litecoin")
 }
